@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ESP32 Dimmer UI</title>
+
+<style>
+body{
+  margin:0;
+  height:100vh;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  background:#0b1220;
+  font-family:Arial;
+}
+
+/* MAIN CARD (like image) */
+.card{
+  width:280px;
+  height:450px;
+  background:#ffffff;
+  border-radius:28px;
+  box-shadow:0 15px 40px rgba(0,0,0,0.4);
+  padding:20px;
+  position:relative;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+}
+
+/* BLUETOOTH ICON */
+.bt{
+  position:absolute;
+  top:15px;
+  left:15px;
+  width:34px;
+  height:34px;
+  border-radius:50%;
+  border:2px solid #ddd;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-size:14px;
+}
+
+/* OFF TEXT */
+#status{
+  margin-top:40px;
+  font-size:26px;
+  font-weight:bold;
+  color:#111;
+}
+
+/* TOGGLE SWITCH */
+.switch{
+  margin-top:10px;
+  position:relative;
+  width:50px;
+  height:26px;
+}
+
+.switch input{display:none;}
+
+.slider{
+  position:absolute;
+  inset:0;
+  background:#c7c7c7;
+  border-radius:20px;
+  transition:0.3s;
+}
+
+.slider:before{
+  content:"";
+  position:absolute;
+  width:20px;
+  height:20px;
+  top:3px;
+  left:3px;
+  background:white;
+  border-radius:50%;
+  transition:0.3s;
+}
+
+input:checked + .slider{
+  background:#22c55e;
+}
+
+input:checked + .slider:before{
+  transform:translateX(24px);
+}
+
+/* VERTICAL DIMMER AREA */
+.oval{
+  margin-top:40px;
+  width:90px;
+  height:230px;
+  border-radius:60px;
+  border:3px solid #2d2d2d;
+  position:relative;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+}
+
+/* SLIDER */
+input[type="range"]{
+  transform:rotate(-90deg);
+  width:180px;
+  -webkit-appearance:none;
+  background:transparent;
+  position:absolute;
+}
+
+/* THUMB */
+input[type="range"]::-webkit-slider-thumb{
+  -webkit-appearance:none;
+  width:22px;
+  height:22px;
+  border-radius:50%;
+  background:#3b82f6;
+  border:3px solid white;
+}
+
+/* + - TEXT */
+.plus{
+  position:absolute;
+  top:10px;
+  right:-25px;
+  font-size:22px;
+  font-weight:bold;
+  color:#333;
+}
+
+.minus{
+  position:absolute;
+  bottom:10px;
+  right:-25px;
+  font-size:22px;
+  font-weight:bold;
+  color:#333;
+}
+
+/* LEVEL TEXT */
+#lvl{
+  margin-top:auto;
+  font-size:14px;
+  color:#444;
+  font-weight:600;
+}
+</style>
+</head>
+
+<body>
+
+<div class="card">
+
+  <div class="bt">📶</div>
+
+  <div id="status">OFF</div>
+
+  <!-- toggle -->
+  <label class="switch">
+    <input type="checkbox" onchange="toggle()">
+    <span class="slider"></span>
+  </label>
+
+  <!-- vertical dimmer -->
+  <div class="oval">
+
+    <div class="plus">+</div>
+    <div class="minus">-</div>
+
+    <input type="range" min="0" max="255" value="0"
+    id="slider" oninput="sliderChange(this.value)">
+  </div>
+
+  <div id="lvl">Level: 0%</div>
+
+</div>
+
+<script>
+
+let device;
+let characteristic;
+let currentValue = 0;
+
+const SERVICE_UUID = "12345678-1234-1234-1234-123456789abc";
+const CHAR_UUID    = "abcd1234-5678-1234-5678-abcdef123456";
+
+/* CONNECT */
+async function connectBLE(){
+  device = await navigator.bluetooth.requestDevice({
+    filters: [{ services: [SERVICE_UUID] }]
+  });
+
+  const server = await device.gatt.connect();
+  const service = await server.getPrimaryService(SERVICE_UUID);
+  characteristic = await service.getCharacteristic(CHAR_UUID);
+}
+
+/* SEND */
+function send(val){
+  if(!characteristic) return;
+
+  let data = new TextEncoder().encode(val.toString());
+  characteristic.writeValue(data);
+}
+
+/* TOGGLE */
+async function toggle(){
+  if(!characteristic) await connectBLE();
+
+  let s = document.getElementById("status");
+
+  if(s.innerText === "OFF"){
+    s.innerText = "ON";
+    send("255");
+  } else {
+    s.innerText = "OFF";
+    send("0");
+  }
+}
+
+/* SLIDER */
+function sliderChange(val){
+  currentValue = val;
+
+  document.getElementById("lvl").innerText =
+    "Level: " + Math.round((val/255)*100) + "%";
+
+  send(val);
+}
+
+</script>
+
+</body>
+</html> change to netlify
